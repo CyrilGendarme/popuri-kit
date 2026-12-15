@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "publisher": { "name": "Popuri", "url": "https://popuri.com" },
+  "apps": [
+    {
+      "id": "live-voice-enhancer",
+      "name": "Live Voice Enhancer",
+      "tagline": "Build your own real-time effect chain for your mic.",
+      "platforms": { "desktop": null, "mobile": null }
+    },
+    {
+      "id": "voice-to-midi-notes",
+      "name": "Voice to MIDI",
+      "tagline": "Sing or beatbox, get MIDI notes and drum loops in your DAW.",
+      "platforms": { "desktop": null }
+    },
+    {
+      "id": "track-to-something",
+      "name": "Track to Something",
+      "tagline": "Turn live music into audio-reactive visuals for your stream.",
+      "platforms": { "desktop": null, "web": null, "mobile": null }
+    },
+    {
+      "id": "followed",
+      "name": "Followed",
+      "tagline": "Every new release from the labels, artists and channels you follow.",
+      "platforms": { "desktop": null, "web": null, "mobile": null }
+    },
+    {
+      "id": "beatmatched",
+      "name": "Beatmatched",
+      "tagline": "Train your ears: match two records as fast and tight as you can.",
+      "platforms": { "desktop": null, "web": null, "mobile": null }
+    },
+    {
+      "id": "easy-45-to-33",
+      "name": "Easy 45 to 33",
+      "tagline": "Hear a 45 at 33⅓ (and back) in one drop.",
+      "platforms": { "desktop": null, "web": null, "mobile": null }
+    },
+    {
+      "id": "digger-helper",
+      "name": "Digger Helper",
+      "tagline": "Scan a sleeve, get the Discogs entry and listening links.",
+      "platforms": { "mobile": null }
+    }
+  ]
+}

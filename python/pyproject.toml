@@ -1,0 +1,15 @@
+[project]
+name = "popuri-kit"
+version = "0.1.0"
+description = "Popuri app catalogue and Credits dialog for the PyQt6 apps"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+qt = ["PyQt6>=6.6"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["popuri_kit"]

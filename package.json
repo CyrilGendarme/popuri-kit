@@ -1,0 +1,53 @@
+{
+  "name": "@popuri/kit",
+  "version": "0.1.0",
+  "description": "Popuri shared look: design tokens, fonts, app catalogue, credits and launch screens for web, desktop (Electron) and mobile (React Native)",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tokens": "./src/tokens.ts",
+    "./apps": "./src/apps.ts",
+    "./apps.json": "./apps.json",
+    "./web": "./src/web/index.ts",
+    "./web/fonts.css": "./src/web/fonts.css",
+    "./native": "./src/native/index.ts",
+    "./electron/splash": "./src/electron/splash.cjs",
+    "./fonts/*": "./fonts/*"
+  },
+  "files": [
+    "src",
+    "fonts",
+    "apps.json"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check:tokens": "node scripts/check-tokens.mjs"
+  },
+  "peerDependencies": {
+    "@mantine/core": ">=8",
+    "react": ">=19",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "@mantine/core": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@mantine/core": "^8.0.0",
+    "@mantine/hooks": "^8.0.0",
+    "@types/react": "^19.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-native": "^0.81.5",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "@types/node": "^26.6.12"
+  }
+}

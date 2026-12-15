@@ -1,0 +1,78 @@
+/* Import once in the app entry: import "@popuri/kit/web/fonts.css"; */
+@font-face {
+  font-family: "Staatliches";
+  src: url("../../fonts/Staatliches-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../fonts/DMSans-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../fonts/DMSans-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Launch screen (PopuriSplash, and the Electron splash window) */
+.popuri-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: #111111;
+  color: #ffffff;
+  transition: opacity 320ms ease;
+}
+.popuri-splash[data-leaving="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+.popuri-splash__record {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #1a1a1a 0 2px, #111111 2px 5px);
+  border: 1px solid #2e2e2e;
+  display: grid;
+  place-items: center;
+  animation: popuri-spin 1.8s linear infinite;
+}
+.popuri-splash__record::after {
+  content: "";
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #c4142f;
+  box-shadow: inset 0 0 0 13px #c4142f, inset 0 0 0 15px #111111;
+}
+.popuri-splash__title {
+  font-family: "Staatliches", sans-serif;
+  font-size: 34px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.popuri-splash__by {
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  color: #9a9a9a;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+@keyframes popuri-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popuri-splash__record {
+    animation: none;
+  }
+}
