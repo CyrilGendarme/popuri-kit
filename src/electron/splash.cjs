@@ -17,10 +17,10 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-function splashHtml(appName) {
+function splashHtml(appName, fontPath = FONT) {
   let fontFace = "";
   try {
-    fontFace = `@font-face{font-family:Staatliches;src:url(data:font/ttf;base64,${fs.readFileSync(FONT).toString("base64")})}`;
+    fontFace = `@font-face{font-family:Staatliches;src:url(data:font/ttf;base64,${fs.readFileSync(fontPath).toString("base64")})}`;
   } catch {
     // font missing in a packaged app: system fallback
   }
@@ -37,10 +37,13 @@ background:repeating-radial-gradient(circle,#1a1a1a 0 2px,#111 2px 5px);animatio
 }
 
 /**
- * @param {{ appName: string, icon?: string, minMs?: number }} options
+ * @param {{ appName: string, icon?: string, minMs?: number, fontPath?: string }} options
+ *   fontPath: Staatliches .ttf to embed. Pass it when the main process is bundled (esbuild/webpack),
+ *   since the default path is resolved from this file's __dirname, e.g.
+ *   path.join(process.resourcesPath, "fonts/Staatliches-Regular.ttf") with the font in extraResources.
  * @returns {{ window: BrowserWindow, handOver: (main: BrowserWindow) => void, close: () => void }}
  */
-function showSplash({ appName, icon, minMs = 900 }) {
+function showSplash({ appName, icon, minMs = 900, fontPath = FONT }) {
   const shownAt = Date.now();
   const splash = new BrowserWindow({
     width: 420,
@@ -56,7 +59,7 @@ function showSplash({ appName, icon, minMs = 900 }) {
     icon,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(splashHtml(appName))}`);
+  splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(splashHtml(appName, fontPath))}`);
 
   const close = () => {
     if (!splash.isDestroyed()) splash.close();
@@ -71,4 +74,4 @@ function showSplash({ appName, icon, minMs = 900 }) {
   return { window: splash, handOver, close };
 }
 
-module.exports = { showSplash, splashHtml };
+module.exports = { showSplash, splashHtml, DEFAULT_FONT_PATH: FONT };
