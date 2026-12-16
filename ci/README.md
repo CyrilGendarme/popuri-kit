@@ -25,7 +25,7 @@ numbers are kept by EAS (`appVersionSource: remote`, `autoIncrement`); bump `ver
 |---|---|---|---|---|
 | live-voice-enhancer | `live-voice-enhancer.popuri.fm` | Win, Mac, Linux | Android, iOS | |
 | voice-to-midi-notes | `voice-to-midi.popuri.fm` | Win, Mac, Linux | | |
-| track-to-something | `track-to-something.popuri.fm` | Win, Mac, Linux | Android, iOS | |
+| track-to-something | no web version | Win, Mac, Linux | Android, iOS | |
 | Followed | `followed.popuri.fm`, Docker stack on the VPS (`server` job) | Win, Mac, Linux | Android, iOS | private repo: macOS minutes count 10x |
 | beatmatched | `beatmatched.popuri.fm` | Win, Mac, Linux | Android, iOS | repo to create |
 | easy-45-to-33 | `easy-45-to-33.popuri.fm` | Win, Mac, Linux | | repo to create; rename branch `master` to `main` |
@@ -56,12 +56,12 @@ a folder outside every repo and run `ci/set-secrets.ps1 -Folder <that folder>`.
 
 - [ ] `ssh-keygen -t ed25519 -N "" -C popuri-apps-ci -f popuri-apps-ci`
 - [ ] DNS of popuri.fm: `A` records to the VPS (45.133.178.147) for `live-voice-enhancer`,
-      `voice-to-midi`, `track-to-something`, `beatmatched`, `easy-45-to-33` and `followed`
+      `voice-to-midi`, `beatmatched`, `easy-45-to-33` and `followed`
       (or one wildcard `*.popuri.fm`).
 - [ ] On the VPS: `sudo bash setup-web-apps.sh "<contents of popuri-apps-ci.pub>"` (from
       `ci/server/`): user, folders, nginx site for the subdomains, certificates (certbot).
 - [ ] Secret `WEB_DEPLOY_SSH_KEY` = contents of `popuri-apps-ci` in LVE, voice-to-midi-notes,
-      track-to-something, beatmatched, easy-45-to-33.
+      beatmatched, easy-45-to-33.
 
 ### 3. Followed server
 
