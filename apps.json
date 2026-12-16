@@ -43,6 +43,12 @@
       "name": "Digger Helper",
       "tagline": "Scan a sleeve, get the Discogs entry and listening links.",
       "platforms": { "mobile": null }
+    },
+    {
+      "id": "rekordjog-minilab",
+      "name": "RekordJog Minilab",
+      "tagline": "Your Arturia MiniLab 3 as a 4-deck FX controller for rekordbox.",
+      "platforms": { "desktop": null }
     }
   ]
 }

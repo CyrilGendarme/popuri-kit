@@ -149,6 +149,19 @@ ${record(c, 512, 512, 180, { rim: 28, label: 0.33, grooves: 2 })}`;
 </g>`;
   },
 
+  // A jog wheel and a stepped knob above a row of lit pads (MiniLab 3 driving rekordbox).
+  "rekordjog-minilab": (c) => {
+    const [kx, ky] = polar(712, 372, 70, 40);
+    const pads = [0, 1, 2, 3]
+      .map((i) => `<rect x="${244 + i * 140}" y="${652}" width="116" height="104" fill="${i === 0 || i === 2 ? c.accent : c.fg}"/>`)
+      .join("");
+    return `${record(c, 372, 372, 186, { rim: 26, label: 0.33, grooves: 2 })}
+<circle cx="712" cy="372" r="108" fill="${c.cut}" stroke="${c.fg}" stroke-width="26"/>
+<line x1="712" y1="372" x2="${f(kx)}" y2="${f(ky)}" stroke="${c.accent}" stroke-width="26" stroke-linecap="round"/>
+<rect x="196" y="606" width="632" height="196" fill="${c.cut}" stroke="${c.dim(0.6)}" stroke-width="22"/>
+${pads}`;
+  },
+
   // A crate of records and a magnifier.
   "digger-helper": (c) => `<g transform="translate(512 512) scale(1.06) translate(-550 -550)">
   <rect x="262" y="330" width="420" height="230" fill="${c.cut}" stroke="${c.dim(0.3)}" stroke-width="18"/>
@@ -195,6 +208,7 @@ const apps = [
   { id: "beatmatched", name: "Beatmatched" },
   { id: "easy-45-to-33", name: "Easy 45 to 33" },
   { id: "digger-helper", name: "Digger Helper" },
+  { id: "rekordjog-minilab", name: "RekordJog Minilab" },
   { id: "popuri", name: "Popuri" },
 ];
 
