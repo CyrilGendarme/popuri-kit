@@ -5,7 +5,7 @@ workflows of this repository:
 
 | Shared workflow | What it does on each push to `main` | Skipped (with a notice) until |
 |---|---|---|
-| `.github/workflows/web.yml` | builds the web app, rsyncs it to the VPS: `https://popuri.fm/app/<app-id>/` | `WEB_DEPLOY_SSH_KEY` is set |
+| `.github/workflows/web.yml` | builds the web app, rsyncs it to the VPS: `https://<app-id>.popuri.fm/` | `WEB_DEPLOY_SSH_KEY` is set |
 | `.github/workflows/desktop.yml` | Windows, macOS, Linux installers (electron-builder) as a GitHub Release `desktop-v<x.y.run>` | never skipped (built-in token); signing per secret |
 | same, Windows leg | MSIX submitted to the Microsoft Store | all `MSSTORE_*` secrets are set |
 | `.github/workflows/mobile.yml` | `eas build --local` on GitHub runners, then `eas submit` | `EXPO_TOKEN` + `extra.eas.projectId` (Android), plus `ASC_*` (iOS) |
@@ -23,12 +23,12 @@ numbers are kept by EAS (`appVersionSource: remote`, `autoIncrement`); bump `ver
 
 | Repository | Web | Desktop | Mobile | Notes |
 |---|---|---|---|---|
-| live-voice-enhancer | `/app/live-voice-enhancer/` | Win, Mac, Linux | Android, iOS | |
-| voice-to-midi-notes | `/app/voice-to-midi/` | Win, Mac, Linux | | |
-| track-to-something | `/app/track-to-something/` | Win, Mac, Linux | Android, iOS | |
-| Followed | Docker stack on the VPS (`server` job) | Win, Mac, Linux | Android, iOS | private repo: macOS minutes count 10x |
-| beatmatched | `/app/beatmatched/` | Win, Mac, Linux | Android, iOS | repo to create |
-| easy-45-to-33 | `/app/easy-45-to-33/` | Win, Mac, Linux | | repo to create; rename branch `master` to `main` |
+| live-voice-enhancer | `live-voice-enhancer.popuri.fm` | Win, Mac, Linux | Android, iOS | |
+| voice-to-midi-notes | `voice-to-midi.popuri.fm` | Win, Mac, Linux | | |
+| track-to-something | `track-to-something.popuri.fm` | Win, Mac, Linux | Android, iOS | |
+| Followed | `followed.popuri.fm`, Docker stack on the VPS (`server` job) | Win, Mac, Linux | Android, iOS | private repo: macOS minutes count 10x |
+| beatmatched | `beatmatched.popuri.fm` | Win, Mac, Linux | Android, iOS | repo to create |
+| easy-45-to-33 | `easy-45-to-33.popuri.fm` | Win, Mac, Linux | | repo to create; rename branch `master` to `main` |
 | RekordJog_Minilab (`DJControl-Inpulse-200-Mk2-to-Rekordbox`) | | Windows only | | its web UI needs the desktop MIDI engine |
 | digger-helper | | | Android, iOS | backend not deployed (no production compose yet) |
 
@@ -55,8 +55,11 @@ a folder outside every repo and run `ci/set-secrets.ps1 -Folder <that folder>`.
 ### 2. Web apps (VPS)
 
 - [ ] `ssh-keygen -t ed25519 -N "" -C popuri-apps-ci -f popuri-apps-ci`
+- [ ] DNS of popuri.fm: `A` records to the VPS (45.133.178.147) for `live-voice-enhancer`,
+      `voice-to-midi`, `track-to-something`, `beatmatched`, `easy-45-to-33` and `followed`
+      (or one wildcard `*.popuri.fm`).
 - [ ] On the VPS: `sudo bash setup-web-apps.sh "<contents of popuri-apps-ci.pub>"` (from
-      `ci/server/`), then paste the nginx block it prints into the popuri.fm server block.
+      `ci/server/`): user, folders, nginx site for the subdomains, certificates (certbot).
 - [ ] Secret `WEB_DEPLOY_SSH_KEY` = contents of `popuri-apps-ci` in LVE, voice-to-midi-notes,
       track-to-something, beatmatched, easy-45-to-33.
 
@@ -64,8 +67,9 @@ a folder outside every repo and run `ci/set-secrets.ps1 -Folder <that folder>`.
 
 - [ ] On the VPS: user `followed` in the `docker` group; clone Followed into `/srv/followed` and
       popuri-kit into `/srv/popuri-kit`; add `backend/.env.prod`, `infra/certs/.env`, `.env`
-      (`REDIS_PASSWORD`, `SERVER_NAME`, and `PROXY_HTTP_PUBLISH` / `PROXY_HTTPS_PUBLISH` on free
-      ports if nginx already holds 80/443, then proxy to them).
+      (`REDIS_PASSWORD`, `SERVER_NAME=followed.popuri.fm`, and `PROXY_HTTP_PUBLISH` /
+      `PROXY_HTTPS_PUBLISH` on free local ports, since nginx holds 80/443), then an nginx server
+      for `followed.popuri.fm` (certbot) that proxies to the Followed proxy's HTTPS port.
 - [ ] Key pair; in `~followed/.ssh/authorized_keys`:
       `command="/srv/followed/scripts/deploy-vps.sh",restrict ssh-ed25519 AAAA... followed-ci`
 - [ ] Secret `FOLLOWED_DEPLOY_KEY` (private key) in Followed.

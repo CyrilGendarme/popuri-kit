@@ -2,8 +2,11 @@
 # ci/server/setup-web-apps.sh: run once, as root, on the web server (the Popuri VPS).
 #
 # Creates the user `popuri-apps` whose SSH key (GitHub secret WEB_DEPLOY_SSH_KEY of each app
-# repository) can only rsync into /var/www/popuri-apps (rrsync, write-only), then prints the
-# nginx block that serves each app at https://popuri.fm/app/<app-id>/.
+# repository) can only rsync into /var/www/popuri-apps (rrsync, write-only), and the nginx site
+# that serves each app at https://<app-id>.popuri.fm/ from /var/www/popuri-apps/<app-id>/, then
+# gets the certificates with certbot (when installed).
+#
+# DNS first: an A record per app (or one wildcard *.popuri.fm) pointing to this server.
 #
 # Usage: sudo bash setup-web-apps.sh "ssh-ed25519 AAAA... popuri-apps-ci"
 #   (make the key pair with: ssh-keygen -t ed25519 -N "" -C popuri-apps-ci -f popuri-apps-ci)
@@ -29,19 +32,38 @@ printf 'command="%s -wo %s",restrict %s\n' "$RRSYNC" "$ROOT" "$PUBKEY" > "/home/
 chown "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.ssh/authorized_keys"
 chmod 600 "/home/$USER_NAME/.ssh/authorized_keys"
 
-cat <<'NGINX'
-Done. Add this inside the HTTPS server block of popuri.fm (then: nginx -t && systemctl reload nginx):
+# Static web apps (the ids of popuri-kit/apps.json that have a web build)
+APPS="${APPS:-live-voice-enhancer voice-to-midi track-to-something beatmatched easy-45-to-33}"
+DOMAIN="${DOMAIN:-popuri.fm}"
+names=""; for a in $APPS; do names="$names $a.$DOMAIN"; install -d -o "$USER_NAME" -g "$USER_NAME" -m 755 "$ROOT/$a"; done
 
-    # Popuri web apps, one folder per app id, copied by GitHub Actions (popuri-kit/ci)
-    location = /app { return 301 /app/; }
-    location /app/ {
-        alias /var/www/popuri-apps/;
-        index index.html;
-        try_files $uri $uri/ =404;
-        # Built files carry a hash in their name: cache them; index.html always revalidates
-        location ~* /assets/ { expires 1y; add_header Cache-Control "public, immutable"; }
-        location ~* index\.html$ { add_header Cache-Control "no-cache"; }
-        # .wasm (the MP3 encoder) must be served as application/wasm: check that the
-        # server's mime.types has it (nginx >= 1.21 does)
-    }
+SITE=/etc/nginx/sites-available/popuri-apps
+cat > "$SITE" <<NGINX
+# Popuri web apps: <app-id>.$DOMAIN -> $ROOT/<app-id>/, copied by GitHub Actions (popuri-kit/ci)
+server {
+    listen 80;
+    listen [::]:80;
+    server_name$names;
+    # The first label of the host name is the folder
+    set \$app "";
+    if (\$host ~* ^([a-z0-9-]+)\.) { set \$app \$1; }
+    root $ROOT/\$app;
+    index index.html;
+    location / { try_files \$uri \$uri/ =404; }
+    # Built files carry a hash in their name: cached for a year; index.html always revalidated
+    location /assets/ { expires 1y; add_header Cache-Control "public, immutable"; try_files \$uri =404; }
+    location = /index.html { add_header Cache-Control "no-cache"; }
+    # .wasm (the MP3 encoder) must be served as application/wasm: nginx >= 1.21 mime.types has it
+}
 NGINX
+ln -sf "$SITE" /etc/nginx/sites-enabled/popuri-apps
+nginx -t && systemctl reload nginx
+
+if command -v certbot >/dev/null; then
+  # Adds the HTTPS server and the HTTP -> HTTPS redirect to the site above
+  certbot --nginx --non-interactive --agree-tos --redirect --expand $(for n in $names; do printf -- '-d %s ' "$n"; done)
+else
+  echo "certbot not installed: install it (apt install certbot python3-certbot-nginx), then run:"
+  echo "  certbot --nginx --redirect$(for n in $names; do printf ' -d %s' "$n"; done)"
+fi
+echo "Done:$names"

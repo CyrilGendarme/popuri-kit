@@ -15,7 +15,7 @@ on:
   workflow_call:
     inputs:
       app-id:
-        description: Popuri app id (apps.json); the app is served at <WEB_BASE_URL>/<app-id>/
+        description: Popuri app id (apps.json); the app is served at https://<app-id>.<domain>/
         type: string
         required: true
       install:
@@ -42,10 +42,10 @@ on:
         description: SSH host key line of the web server (ssh-keyscan -t ed25519 <host>)
         type: string
         default: "45.133.178.147 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOxX2cJBKb2MUS9sbdhNjqKl8CEd+2TZd+S7hWFetJr0"
-      public-url:
-        description: Public address of the apps folder, shown in the run summary
+      domain:
+        description: Each app is served at https://<app-id>.<domain>/ (ci/server/setup-web-apps.sh)
         type: string
-        default: https://popuri.fm/app
+        default: popuri.fm
     secrets:
       WEB_DEPLOY_SSH_KEY:
         description: Private key of the deploy user (absent = build only)
@@ -101,4 +101,4 @@ jobs:
           rsync -rlz --delete-after --delay-updates --chmod=D755,F644 --exclude '*.map' \
             -e "ssh -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes" \
             "${{ inputs.dist }}/" "${{ inputs.user }}@${{ inputs.host }}:$APP_ID/"
-          echo "Deployed to ${{ inputs.public-url }}/$APP_ID/ ($GITHUB_SHA)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed to https://$APP_ID.${{ inputs.domain }}/ ($GITHUB_SHA)" >> "$GITHUB_STEP_SUMMARY"
