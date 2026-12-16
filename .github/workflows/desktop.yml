@@ -95,6 +95,15 @@ jobs:
         working-directory: app
         run: ${{ inputs.install }}
 
+      # electron-builder needs an exact Electron version; in a workspace Electron is hoisted to the
+      # root node_modules, where it does not look, and package.json only holds a range
+      - name: Pin the Electron version
+        working-directory: app/${{ inputs.desktop-dir }}
+        run: |
+          v=$(node -p "require('electron/package.json').version")
+          npm pkg set "devDependencies.electron=$v"
+          echo "Electron $v"
+
       - name: Prebuild
         if: inputs.prebuild != ''
         working-directory: app
