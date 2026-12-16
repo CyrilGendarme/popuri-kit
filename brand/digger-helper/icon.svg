@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="#111111"/>
+<g fill="none" stroke="#171717" stroke-width="3"><circle cx="512" cy="512" r="120"/><circle cx="512" cy="512" r="146"/><circle cx="512" cy="512" r="172"/><circle cx="512" cy="512" r="198"/><circle cx="512" cy="512" r="224"/><circle cx="512" cy="512" r="250"/><circle cx="512" cy="512" r="276"/><circle cx="512" cy="512" r="302"/><circle cx="512" cy="512" r="328"/><circle cx="512" cy="512" r="354"/><circle cx="512" cy="512" r="380"/><circle cx="512" cy="512" r="406"/><circle cx="512" cy="512" r="432"/><circle cx="512" cy="512" r="458"/><circle cx="512" cy="512" r="484"/><circle cx="512" cy="512" r="510"/><circle cx="512" cy="512" r="536"/><circle cx="512" cy="512" r="562"/><circle cx="512" cy="512" r="588"/><circle cx="512" cy="512" r="614"/><circle cx="512" cy="512" r="640"/><circle cx="512" cy="512" r="666"/><circle cx="512" cy="512" r="692"/></g>
+<g transform="translate(512 512) scale(1.06) translate(-550 -550)">
+  <rect x="262" y="330" width="420" height="230" fill="#111111" stroke="#555555" stroke-width="18"/>
+  <rect x="262" y="392" width="420" height="200" fill="#111111" stroke="#8d8d8d" stroke-width="18"/>
+  <rect x="262" y="454" width="420" height="160" fill="#111111" stroke="#d0d0d0" stroke-width="18"/>
+  <rect x="232" y="530" width="480" height="240" fill="#111111" stroke="#F2F2F2" stroke-width="30"/>
+  <rect x="402" y="584" width="140" height="40" rx="20" fill="#F2F2F2"/>
+  <line x1="786" y1="506" x2="868" y2="588" stroke="#C4142F" stroke-width="56" stroke-linecap="round"/>
+  <circle cx="700" cy="420" r="116" fill="#111111" stroke="#C4142F" stroke-width="38"/>
+</g></svg>

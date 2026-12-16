@@ -40,3 +40,11 @@ describe("apps catalogue", () => {
     expect(await loadPopuriApps({ fetchImpl: broken })).toBe(bundledCatalogue);
   });
 });
+
+describe("app icons", () => {
+  it("bundles a PNG icon for every catalogue app", async () => {
+    const { appIconUrl, bundledCatalogue } = await import("../src/apps");
+    for (const app of bundledCatalogue.apps) expect(appIconUrl(app)).toMatch(/^data:image\/png;base64,/);
+    expect(appIconUrl({ id: "followed", icon: "https://x/y.png" })).toBe("https://x/y.png");
+  });
+});

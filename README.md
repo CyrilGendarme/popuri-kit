@@ -70,6 +70,29 @@ from popuri_kit import CreditsDialog
 CreditsDialog("voice-to-midi-notes", parent=window).exec()
 ```
 
+## Icons and logos
+
+`brand/<app id>/` holds each app's icon and logo, drawn on the shared Popuri frame (dark
+square, faint record grooves, one white and red glyph per app). `brand/popuri/` is the Popuri mark.
+
+| File | Use |
+| --- | --- |
+| `icon.svg`, `icon-<16…1024>.png`, `icon.ico` | desktop (electron-builder `build/icon.png` + `build/icon.ico`), favicons, store icons |
+| `adaptive-foreground.png`, `monochrome.png` | Android adaptive and themed icon layers (glyph inside the safe zone) |
+| `splash.png` | glyph alone on transparent, for the Expo splash (`backgroundColor: "#111111"`) |
+| `logo.svg`, `logo.png` | horizontal logo (icon, name, "by Popuri") for READMEs, stores, about pages |
+
+The credits pages show each app's icon (`appIconUrl(app)`: the catalogue `icon` URL, else the
+bundled 128 px PNG), and `PopuriSplash` takes `appId` to show the app icon on the launch screen.
+The Electron splash shows `icon` when it is a `.png`. Python: `popuri_kit.qt.app_icon_path(id)`.
+
+The drawings live in `scripts/brand/designs.cjs`. After changing one, re-render everything with
+Electron (it draws the SVGs):
+
+```bash
+ELECTRON=../Followed/apps/desktop/node_modules/electron/dist/electron.exe npm run brand
+```
+
 ## The catalogue
 
 `apps.json` lists every app with a tagline and its platforms (a link, or `null` = "soon").

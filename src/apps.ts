@@ -6,6 +6,9 @@
  * the others), keeps it for a day, and falls back to the bundled copy offline.
  */
 import bundled from "../apps.json";
+import { appIcons } from "./icons.generated";
+
+export { appIcons };
 
 export type PlatformKey = "web" | "desktop" | "mobile";
 
@@ -15,6 +18,7 @@ export interface PopuriApp {
   tagline: string;
   /** Platform → link (web URL, download page, store page), null when not published yet. */
   platforms: Partial<Record<PlatformKey, string | null>>;
+  /** Icon URL; when absent the bundled 128 px icon of `id` is used (see appIconUrl). */
   icon?: string;
 }
 
@@ -70,3 +74,8 @@ export function otherApps(catalogue: PopuriCatalogue, currentAppId: string): Pop
 }
 
 export const PLATFORM_LABELS: Record<PlatformKey, string> = { web: "Web", desktop: "Desktop", mobile: "Mobile" };
+
+/** Icon of an app: its catalogue `icon` URL, else the bundled one (data URI), else undefined. */
+export function appIconUrl(app: Pick<PopuriApp, "id" | "icon">): string | undefined {
+  return app.icon ?? appIcons[app.id];
+}

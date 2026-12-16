@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Anchor, Badge, Card, Group, SimpleGrid, Stack, Text, Title } from "@mantine/core";
-import { bundledCatalogue, loadPopuriApps, otherApps, PLATFORM_LABELS, type PlatformKey, type PopuriCatalogue } from "../apps";
+import { appIconUrl, bundledCatalogue, loadPopuriApps, otherApps, PLATFORM_LABELS, type PlatformKey, type PopuriCatalogue } from "../apps";
 
 export interface PopuriCreditsProps {
   /** Id of the app showing the page (from apps.json); it is left out of "More from Popuri". */
@@ -46,9 +46,12 @@ export function PopuriCredits({ currentAppId, children, openLink }: PopuriCredit
           {otherApps(catalogue, currentAppId).map((app) => (
             <Card key={app.id} withBorder padding="md" bg="dark.6">
               <Stack gap="xs">
-                <Title order={3} size="h4">
-                  {app.name}
-                </Title>
+                <Group gap="sm" wrap="nowrap">
+                  {appIconUrl(app) && <img src={appIconUrl(app)} alt="" width={44} height={44} style={{ display: "block", flexShrink: 0 }} />}
+                  <Title order={3} size="h4">
+                    {app.name}
+                  </Title>
+                </Group>
                 <Text size="sm" c="dimmed">
                   {app.tagline}
                 </Text>

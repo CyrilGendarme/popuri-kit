@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { bundledCatalogue, loadPopuriApps, otherApps, PLATFORM_LABELS, type KeyValueStore, type PlatformKey, type PopuriCatalogue } from "../apps";
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { appIconUrl, bundledCatalogue, loadPopuriApps, otherApps, PLATFORM_LABELS, type KeyValueStore, type PlatformKey, type PopuriCatalogue } from "../apps";
 import { nativeTheme as t } from "./theme";
 
 export interface PopuriCreditsProps {
@@ -37,7 +37,10 @@ export function PopuriCredits({ currentAppId, children, store }: PopuriCreditsPr
       <Text style={[t.text.heading, styles.section]}>More from Popuri</Text>
       {otherApps(catalogue, currentAppId).map((app) => (
         <View key={app.id} style={styles.card}>
-          <Text style={t.text.heading}>{app.name}</Text>
+          <View style={styles.cardHead}>
+            {appIconUrl(app) && <Image source={{ uri: appIconUrl(app) }} style={styles.icon} accessibilityIgnoresInvertColors />}
+            <Text style={t.text.heading}>{app.name}</Text>
+          </View>
           <Text style={t.text.dim}>{app.tagline}</Text>
           <View style={styles.badges}>
             {(Object.keys(app.platforms) as PlatformKey[]).map((p) => {
@@ -70,6 +73,8 @@ const styles = StyleSheet.create({
   section: { marginTop: t.spacing.lg },
   link: { color: t.colors.accentText, textDecorationLine: "underline" },
   card: { backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.md, gap: t.spacing.xs },
+  cardHead: { flexDirection: "row", alignItems: "center", gap: t.spacing.sm },
+  icon: { width: 44, height: 44 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: t.spacing.xs, marginTop: t.spacing.xs },
   badge: { paddingHorizontal: t.spacing.sm, paddingVertical: 4, borderWidth: 1 },
   badgeOn: { backgroundColor: t.colors.accent, borderColor: t.colors.accent },

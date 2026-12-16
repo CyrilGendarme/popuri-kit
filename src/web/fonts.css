@@ -53,6 +53,18 @@
   background: #c4142f;
   box-shadow: inset 0 0 0 13px #c4142f, inset 0 0 0 15px #111111;
 }
+.popuri-splash__icon {
+  width: 112px;
+  height: 112px;
+  display: block;
+  animation: popuri-pulse 1.8s ease-in-out infinite;
+}
+@keyframes popuri-pulse {
+  50% {
+    transform: scale(0.94);
+    opacity: 0.85;
+  }
+}
 .popuri-splash__title {
   font-family: "Staatliches", sans-serif;
   font-size: 34px;
@@ -72,7 +84,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .popuri-splash__record {
+  .popuri-splash__record,
+  .popuri-splash__icon {
     animation: none;
   }
 }

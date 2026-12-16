@@ -4,7 +4,18 @@ from __future__ import annotations
 
 import html
 
-from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
+from pathlib import Path
+
+from PyQt6.QtGui import QPixmap
+from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+
+ICONS = Path(__file__).with_name("icons")
+
+
+def app_icon_path(app_id: str) -> Path | None:
+    """Bundled 128 px icon of a Popuri app (e.g. for QApplication.setWindowIcon)."""
+    p = ICONS / f"{app_id}.png"
+    return p if p.exists() else None
 
 from . import PLATFORM_LABELS, load_apps, other_apps
 
@@ -53,9 +64,17 @@ class CreditsDialog(QDialog):
             card = QFrame()
             _set_role(card, "card")
             col = QVBoxLayout(card)
+            head = QHBoxLayout()
+            icon_path = app_icon_path(app["id"])
+            if icon_path:
+                icon = QLabel()
+                icon.setPixmap(QPixmap(str(icon_path)).scaled(44, 44))
+                icon.setFixedSize(44, 44)
+                head.addWidget(icon)
             name = QLabel(html.escape(app["name"]))
             _set_role(name, "title")
-            col.addWidget(name)
+            head.addWidget(name, 1)
+            col.addLayout(head)
             tagline = QLabel(html.escape(app.get("tagline", "")))
             tagline.setWordWrap(True)
             _set_role(tagline, "dim")

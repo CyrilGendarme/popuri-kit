@@ -12,17 +12,21 @@
     "./web/fonts.css": "./src/web/fonts.css",
     "./native": "./src/native/index.ts",
     "./electron/splash": "./src/electron/splash.cjs",
-    "./fonts/*": "./fonts/*"
+    "./fonts/*": "./fonts/*",
+    "./icons": "./src/icons.generated.ts",
+    "./brand/*": "./brand/*"
   },
   "files": [
     "src",
     "fonts",
-    "apps.json"
+    "apps.json",
+    "brand"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:tokens": "node scripts/check-tokens.mjs"
+    "check:tokens": "node scripts/check-tokens.mjs",
+    "brand": "node scripts/brand/run.mjs"
   },
   "peerDependencies": {
     "@mantine/core": ">=8",
