@@ -1,0 +1,43 @@
+# Checks out the calling app into ./app and popuri-kit next to it into ./popuri-kit, the layout
+# every Popuri app expects ("@popuri/kit": "file:../../../popuri-kit" from app/apps/<x>), then
+# installs Node and the kit's own dependencies (the apps dedupe React and Mantine against them).
+name: Checkout app with popuri-kit
+description: App in ./app, popuri-kit in ./popuri-kit, Node installed, kit dependencies installed
+
+inputs:
+  kit-ref:
+    description: Branch, tag or commit of popuri-kit to build against
+    default: main
+  kit-token:
+    description: Token that can read popuri-kit (only needed if that repository is private)
+    default: ""
+  node-version:
+    description: Node.js version
+    default: "22"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        path: app
+        # Submodules hold the old Python UI kits, which the JS builds do not use
+        submodules: false
+
+    - uses: actions/checkout@v4
+      with:
+        repository: CyrilGendarme/popuri-kit
+        ref: ${{ inputs.kit-ref }}
+        path: popuri-kit
+        token: ${{ inputs.kit-token != '' && inputs.kit-token || github.token }}
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+        cache-dependency-path: "**/package-lock.json"
+
+    - name: Install popuri-kit dependencies
+      shell: bash
+      working-directory: popuri-kit
+      run: npm ci --no-audit --no-fund

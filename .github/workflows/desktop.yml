@@ -1,0 +1,223 @@
+# Reusable workflow: builds a Popuri Electron app for Windows, macOS and Linux with
+# electron-builder, publishes the installers as a GitHub Release (always: it only needs the
+# built-in GITHUB_TOKEN) and, when the Partner Center secrets exist, submits it to the
+# Microsoft Store.
+#
+# Version: <major>.<minor> of the desktop package.json + the run number as patch, so every push
+# to main gives a new, increasing version (tag desktop-v<version>).
+#
+# Signing is optional, per secret:
+#   Windows  WIN_CSC_LINK + WIN_CSC_KEY_PASSWORD (base64 .pfx; unsigned builds show SmartScreen)
+#   macOS    MAC_CSC_LINK + MAC_CSC_KEY_PASSWORD (Developer ID Application .p12, base64)
+#            APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID (notarization)
+#   Store    MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, MSSTORE_CLIENT_ID, MSSTORE_CLIENT_SECRET,
+#            MSSTORE_PRODUCT_ID, MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER,
+#            MSSTORE_PUBLISHER_DISPLAY_NAME (all from Partner Center)
+
+name: Desktop
+
+on:
+  workflow_call:
+    inputs:
+      app-id:
+        type: string
+        required: true
+      install:
+        description: Command run in the app root to install dependencies
+        type: string
+        default: npm ci --no-audit --no-fund
+      prebuild:
+        description: Command run in the app root before packaging (e.g. build the web UI)
+        type: string
+        default: ""
+      desktop-dir:
+        description: Folder of the Electron app (its package.json carries the version)
+        type: string
+        default: apps/desktop
+      dist:
+        description: Command run in desktop-dir that packages with electron-builder into release/
+        type: string
+        default: npm run dist
+      os:
+        description: JSON list of runners to build on
+        type: string
+        default: '["windows-latest","macos-latest","ubuntu-latest"]'
+    secrets:
+      POPURI_KIT_TOKEN: { required: false }
+      WIN_CSC_LINK: { required: false }
+      WIN_CSC_KEY_PASSWORD: { required: false }
+      MAC_CSC_LINK: { required: false }
+      MAC_CSC_KEY_PASSWORD: { required: false }
+      APPLE_ID: { required: false }
+      APPLE_APP_SPECIFIC_PASSWORD: { required: false }
+      APPLE_TEAM_ID: { required: false }
+      MSSTORE_TENANT_ID: { required: false }
+      MSSTORE_SELLER_ID: { required: false }
+      MSSTORE_CLIENT_ID: { required: false }
+      MSSTORE_CLIENT_SECRET: { required: false }
+      MSSTORE_PRODUCT_ID: { required: false }
+      MSSTORE_IDENTITY_NAME: { required: false }
+      MSSTORE_PUBLISHER: { required: false }
+      MSSTORE_PUBLISHER_DISPLAY_NAME: { required: false }
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: CyrilGendarme/popuri-kit/.github/actions/checkout-with-kit@main
+        with:
+          kit-token: ${{ secrets.POPURI_KIT_TOKEN }}
+
+      - name: Version
+        id: version
+        working-directory: app/${{ inputs.desktop-dir }}
+        run: |
+          base=$(node -p "require('./package.json').version")
+          version="$(echo "$base" | cut -d. -f1-2).${{ github.run_number }}"
+          npm pkg set version="$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Desktop version $version"
+
+      - name: Install
+        working-directory: app
+        run: ${{ inputs.install }}
+
+      - name: Prebuild
+        if: inputs.prebuild != ''
+        working-directory: app
+        run: ${{ inputs.prebuild }}
+
+      # electron-builder signs when CSC_LINK is set and notarizes when APPLE_* are set; an empty
+      # variable would still count as set, so only present secrets are exported
+      - name: Signing
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          export_secret() { printf '%s<<__EOF__\n%s\n__EOF__\n' "$1" "$2" >> "$GITHUB_ENV"; }
+          case "$RUNNER_OS" in
+            Windows)
+              if [ -n "$WIN_CSC_LINK" ]; then
+                export_secret CSC_LINK "$WIN_CSC_LINK"; export_secret CSC_KEY_PASSWORD "$WIN_CSC_KEY_PASSWORD"
+                echo "Windows build will be signed"
+              else
+                echo "::notice title=Windows unsigned::WIN_CSC_LINK not set, the installer is unsigned"
+              fi ;;
+            macOS)
+              if [ -n "$MAC_CSC_LINK" ]; then
+                export_secret CSC_LINK "$MAC_CSC_LINK"; export_secret CSC_KEY_PASSWORD "$MAC_CSC_KEY_PASSWORD"
+                if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+                  export_secret APPLE_ID "$APPLE_ID"
+                  export_secret APPLE_APP_SPECIFIC_PASSWORD "$APPLE_APP_SPECIFIC_PASSWORD"
+                  export_secret APPLE_TEAM_ID "$APPLE_TEAM_ID"
+                  echo "macOS build will be signed and notarized"
+                else
+                  echo "::notice title=macOS not notarized::APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID not set"
+                fi
+              else
+                echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+                echo "::notice title=macOS unsigned::MAC_CSC_LINK not set, the dmg is unsigned (Gatekeeper warns)"
+              fi ;;
+          esac
+
+      - name: Package
+        working-directory: app/${{ inputs.desktop-dir }}
+        run: ${{ inputs.dist }}
+
+      - name: Collect installers
+        working-directory: app/${{ inputs.desktop-dir }}/release
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          shopt -s nullglob
+          files=(*.exe *.dmg *.zip *.AppImage *.deb *.blockmap latest*.yml)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::no installer in release/"; ls -la; exit 1; }
+          cp "${files[@]}" "$RUNNER_TEMP/out/"
+          ls -la "$RUNNER_TEMP/out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 14
+
+      # Microsoft Store: an MSIX (appx target) with the Partner Center identity, submitted with
+      # the Microsoft Store Developer CLI. The product must exist with one manual submission.
+      - name: Microsoft Store, check secrets
+        id: store
+        if: runner.os == 'Windows'
+        env:
+          ALL: ${{ secrets.MSSTORE_TENANT_ID != '' && secrets.MSSTORE_SELLER_ID != '' && secrets.MSSTORE_CLIENT_ID != '' && secrets.MSSTORE_CLIENT_SECRET != '' && secrets.MSSTORE_PRODUCT_ID != '' && secrets.MSSTORE_IDENTITY_NAME != '' && secrets.MSSTORE_PUBLISHER != '' && secrets.MSSTORE_PUBLISHER_DISPLAY_NAME != '' }}
+        run: |
+          if [ "$ALL" = "true" ]; then echo "on=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice title=Microsoft Store skipped::the MSSTORE_* secrets are not all set"; fi
+
+      - name: Microsoft Store, install the CLI
+        if: steps.store.outputs.on == 'true'
+        uses: microsoft/microsoft-store-apppublisher@v1.1
+
+      - name: Microsoft Store, package and submit
+        if: steps.store.outputs.on == 'true'
+        working-directory: app/${{ inputs.desktop-dir }}
+        env:
+          TENANT: ${{ secrets.MSSTORE_TENANT_ID }}
+          SELLER: ${{ secrets.MSSTORE_SELLER_ID }}
+          CLIENT: ${{ secrets.MSSTORE_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          PRODUCT: ${{ secrets.MSSTORE_PRODUCT_ID }}
+          IDENTITY: ${{ secrets.MSSTORE_IDENTITY_NAME }}
+          PUBLISHER: ${{ secrets.MSSTORE_PUBLISHER }}
+          PUBLISHER_NAME: ${{ secrets.MSSTORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          set -euo pipefail
+          # The Store signs the package itself: no certificate for this target
+          unset CSC_LINK CSC_KEY_PASSWORD
+          npx electron-builder --win appx --publish never \
+            -c.appx.identityName="$IDENTITY" -c.appx.publisher="$PUBLISHER" \
+            -c.appx.publisherDisplayName="$PUBLISHER_NAME"
+          # An .appx from electron-builder is an MSIX package; the CLI documents .msix input
+          cp "$(ls release/*.appx | head -1)" "$RUNNER_TEMP/store.msix"
+          msstore reconfigure --tenantId "$TENANT" --sellerId "$SELLER" --clientId "$CLIENT" --clientSecret "$CLIENT_SECRET"
+          msstore publish . -i "$RUNNER_TEMP/store.msix" -id "$PRODUCT"
+          echo "Submitted to the Microsoft Store (product $PRODUCT)" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: out
+          merge-multiple: true
+
+      # electron-builder names macOS and Linux update files latest-mac.yml / latest-linux.yml,
+      # and Windows latest.yml: they do not collide
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v${{ needs.build.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ inputs.app-id }} ${{ needs.build.outputs.version }}
+          generate_release_notes: true
+          make_latest: true
+          files: out/*

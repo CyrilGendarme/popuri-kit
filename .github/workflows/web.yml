@@ -1,0 +1,104 @@
+# Reusable workflow: builds a Popuri web app and, when the deploy key exists, copies it to the
+# web server (rsync over SSH, restricted on the server to the apps folder by rrsync, see
+# ci/server/setup-web-apps.sh). Without the key the build still runs, as a check.
+#
+# Caller (in the app repository):
+#   jobs:
+#     web:
+#       uses: CyrilGendarme/popuri-kit/.github/workflows/web.yml@main
+#       with: { app-id: beatmatched, install: npm ci, build: npm run build:web, dist: apps/web/dist }
+#       secrets: inherit
+
+name: Web
+
+on:
+  workflow_call:
+    inputs:
+      app-id:
+        description: Popuri app id (apps.json); the app is served at <WEB_BASE_URL>/<app-id>/
+        type: string
+        required: true
+      install:
+        description: Command run in the app root to install dependencies
+        type: string
+        default: npm ci --no-audit --no-fund
+      build:
+        description: Command run in the app root to build the web app
+        type: string
+        required: true
+      dist:
+        description: Built folder, relative to the app root
+        type: string
+        required: true
+      host:
+        description: Web server (SSH)
+        type: string
+        default: 45.133.178.147
+      user:
+        description: SSH user on the web server, whose key may only rsync into the apps folder
+        type: string
+        default: popuri-apps
+      known-hosts:
+        description: SSH host key line of the web server (ssh-keyscan -t ed25519 <host>)
+        type: string
+        default: "45.133.178.147 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOxX2cJBKb2MUS9sbdhNjqKl8CEd+2TZd+S7hWFetJr0"
+      public-url:
+        description: Public address of the apps folder, shown in the run summary
+        type: string
+        default: https://popuri.fm/app
+    secrets:
+      WEB_DEPLOY_SSH_KEY:
+        description: Private key of the deploy user (absent = build only)
+        required: false
+      POPURI_KIT_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: web-${{ inputs.app-id }}
+      cancel-in-progress: false
+    steps:
+      - uses: CyrilGendarme/popuri-kit/.github/actions/checkout-with-kit@main
+        with:
+          kit-token: ${{ secrets.POPURI_KIT_TOKEN }}
+
+      - name: Install
+        working-directory: app
+        run: ${{ inputs.install }}
+
+      - name: Build
+        working-directory: app
+        run: ${{ inputs.build }}
+
+      - name: Check the build
+        working-directory: app
+        run: |
+          test -f "${{ inputs.dist }}/index.html" || { echo "::error::${{ inputs.dist }}/index.html is missing"; exit 1; }
+          du -sh "${{ inputs.dist }}"
+
+      - name: Deploy to the web server
+        env:
+          SSH_KEY: ${{ secrets.WEB_DEPLOY_SSH_KEY }}
+          APP_ID: ${{ inputs.app-id }}
+        working-directory: app
+        run: |
+          set -euo pipefail
+          if [ -z "$SSH_KEY" ]; then
+            echo "::notice title=Web deploy skipped::secret WEB_DEPLOY_SSH_KEY is not set, the build was only checked"
+            echo "Web deploy skipped: WEB_DEPLOY_SSH_KEY is not set." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ inputs.known-hosts }}" > ~/.ssh/known_hosts
+          # Source maps stay out of production; --delay-updates swaps files in at the end
+          rsync -rlz --delete-after --delay-updates --chmod=D755,F644 --exclude '*.map' \
+            -e "ssh -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes" \
+            "${{ inputs.dist }}/" "${{ inputs.user }}@${{ inputs.host }}:$APP_ID/"
+          echo "Deployed to ${{ inputs.public-url }}/$APP_ID/ ($GITHUB_SHA)" >> "$GITHUB_STEP_SUMMARY"

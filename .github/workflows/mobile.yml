@@ -1,0 +1,177 @@
+# Reusable workflow: builds a Popuri Expo app with EAS on the GitHub runner (eas build --local:
+# no EAS build credits, and the vendored kit is in the packed sources) and submits it:
+#   Android  ubuntu runner -> .aab -> Google Play (track from eas.json, "internal" by default)
+#   iOS      macOS runner  -> .ipa -> App Store Connect (TestFlight)
+#
+# Each platform is skipped, with a notice, until its secrets exist:
+#   both     EXPO_TOKEN (expo.dev > Access tokens) and extra.eas.projectId in app.json (eas init)
+#   Android  GOOGLE_PLAY_SERVICE_ACCOUNT_JSON to submit (without it the .aab is only built and
+#            kept as a workflow artifact); signing keystore stored on EAS (eas credentials)
+#   iOS      ASC_API_KEY_P8 (contents of the .p8), ASC_KEY_ID, ASC_ISSUER_ID, ASC_APP_ID; the
+#            distribution certificate and profile stored on EAS (eas credentials -p ios)
+#
+# Build numbers come from EAS (cli.appVersionSource "remote" + autoIncrement in eas.json).
+
+name: Mobile
+
+on:
+  workflow_call:
+    inputs:
+      app-id:
+        type: string
+        required: true
+      mobile-dir:
+        description: Expo app folder, relative to the app root
+        type: string
+        required: true
+      install-dir:
+        description: Folder where npm install runs (the workspace root for a monorepo app)
+        type: string
+        default: "."
+      profile:
+        description: EAS build and submit profile
+        type: string
+        default: production
+    secrets:
+      POPURI_KIT_TOKEN: { required: false }
+      EXPO_TOKEN: { required: false }
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: { required: false }
+      ASC_API_KEY_P8: { required: false }
+      ASC_KEY_ID: { required: false }
+      ASC_ISSUER_ID: { required: false }
+      ASC_APP_ID: { required: false }
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.gate.outputs.android }}
+      ios: ${{ steps.gate.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: gate
+        env:
+          HAS_EXPO: ${{ secrets.EXPO_TOKEN != '' }}
+          HAS_ASC: ${{ secrets.ASC_API_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_APP_ID != '' }}
+          APP_JSON: ${{ inputs.mobile-dir }}/app.json
+        run: |
+          project=$(node -p "((require('./$APP_JSON').expo||{}).extra||{}).eas?.projectId||''" 2>/dev/null || true)
+          if [ "$HAS_EXPO" != "true" ]; then
+            echo "::notice title=Mobile skipped::secret EXPO_TOKEN is not set"
+          elif [ -z "$project" ]; then
+            echo "::notice title=Mobile skipped::$APP_JSON has no extra.eas.projectId (run eas init once)"
+          else
+            echo "android=true" >> "$GITHUB_OUTPUT"
+            if [ "$HAS_ASC" = "true" ]; then echo "ios=true" >> "$GITHUB_OUTPUT"
+            else echo "::notice title=iOS skipped::ASC_API_KEY_P8 / ASC_KEY_ID / ASC_ISSUER_ID / ASC_APP_ID are not all set"; fi
+          fi
+
+  build:
+    needs: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-latest
+            ext: aab
+          - platform: ios
+            runner: macos-latest
+            ext: ipa
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    concurrency:
+      group: mobile-${{ inputs.app-id }}-${{ matrix.platform }}
+      cancel-in-progress: false
+    steps:
+      - name: Gate
+        id: on
+        env:
+          ON: ${{ (matrix.platform == 'android' && needs.gate.outputs.android == 'true') || (matrix.platform == 'ios' && needs.gate.outputs.ios == 'true') }}
+        run: echo "on=$ON" >> "$GITHUB_OUTPUT"
+
+      - if: steps.on.outputs.on == 'true'
+        uses: CyrilGendarme/popuri-kit/.github/actions/checkout-with-kit@main
+        with:
+          kit-token: ${{ secrets.POPURI_KIT_TOKEN }}
+
+      - if: matrix.platform == 'android' && steps.on.outputs.on == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - if: steps.on.outputs.on == 'true'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # EAS packs the git repository: the kit is copied into it and committed on this runner only
+      # (never pushed), with the lockfile updated to match
+      - name: Vendor popuri-kit
+        if: steps.on.outputs.on == 'true'
+        working-directory: app
+        run: |
+          node ../popuri-kit/ci/vendor-kit.mjs ../popuri-kit
+          (cd "${{ inputs.install-dir }}" && npm install --no-audit --no-fund)
+          git config user.name "popuri-ci" && git config user.email "ci@popuri.invalid"
+          git add -A && git commit -qm "CI: vendor popuri-kit" || true
+
+      - name: Credentials for submission
+        if: steps.on.outputs.on == 'true'
+        working-directory: app/${{ inputs.mobile-dir }}
+        env:
+          PLAY_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          ASC_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+          PROFILE: ${{ inputs.profile }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          submit=false
+          if [ "$PLATFORM" = android ] && [ -n "$PLAY_JSON" ]; then
+            printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"; submit=true
+          fi
+          if [ "$PLATFORM" = ios ]; then
+            printf '%s\n' "$ASC_P8" > "$RUNNER_TEMP/asc.p8"; submit=true
+          fi
+          # Paths to the keys go into the submit profile of eas.json, on this runner only
+          RUNNER_TEMP="$RUNNER_TEMP" node -e '
+            const fs = require("fs"), f = "eas.json", j = JSON.parse(fs.readFileSync(f, "utf8"));
+            const p = process.env.PROFILE, t = process.env.RUNNER_TEMP;
+            j.submit ??= {}; j.submit[p] ??= {};
+            if (fs.existsSync(t + "/play.json")) j.submit[p].android = { track: "internal", releaseStatus: "draft", ...j.submit[p].android, serviceAccountKeyPath: t + "/play.json" };
+            if (fs.existsSync(t + "/asc.p8")) j.submit[p].ios = { ...j.submit[p].ios, ascAppId: process.env.ASC_APP_ID,
+              ascApiKeyPath: t + "/asc.p8", ascApiKeyId: process.env.ASC_KEY_ID, ascApiKeyIssuerId: process.env.ASC_ISSUER_ID };
+            fs.writeFileSync(f, JSON.stringify(j, null, 2));'
+          git update-index --assume-unchanged eas.json || true
+          echo "SUBMIT=$submit" >> "$GITHUB_ENV"
+          [ "$submit" = true ] || echo "::notice title=Google Play skipped::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set, the .aab is only built"
+
+      - name: Build
+        if: steps.on.outputs.on == 'true'
+        working-directory: app/${{ inputs.mobile-dir }}
+        run: |
+          eas build --local --non-interactive --platform ${{ matrix.platform }} \
+            --profile ${{ inputs.profile }} --output "$RUNNER_TEMP/${{ inputs.app-id }}.${{ matrix.ext }}"
+
+      - if: steps.on.outputs.on == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-${{ matrix.platform }}
+          path: ${{ runner.temp }}/${{ inputs.app-id }}.${{ matrix.ext }}
+          retention-days: 14
+
+      - name: Submit
+        if: steps.on.outputs.on == 'true' && env.SUBMIT == 'true'
+        working-directory: app/${{ inputs.mobile-dir }}
+        run: |
+          eas submit --non-interactive --platform ${{ matrix.platform }} --profile ${{ inputs.profile }} \
+            --path "$RUNNER_TEMP/${{ inputs.app-id }}.${{ matrix.ext }}"
+          echo "Submitted ${{ matrix.platform }} build to the store" >> "$GITHUB_STEP_SUMMARY"
