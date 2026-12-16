@@ -61,7 +61,7 @@ nginx -t && systemctl reload nginx
 
 if command -v certbot >/dev/null; then
   # Adds the HTTPS server and the HTTP -> HTTPS redirect to the site above
-  certbot --nginx --non-interactive --agree-tos --redirect --expand $(for n in $names; do printf -- '-d %s ' "$n"; done)
+  certbot --nginx --non-interactive --agree-tos --register-unsafely-without-email --redirect --expand $(for n in $names; do printf -- '-d %s ' "$n"; done)
 else
   echo "certbot not installed: install it (apt install certbot python3-certbot-nginx), then run:"
   echo "  certbot --nginx --redirect$(for n in $names; do printf ' -d %s' "$n"; done)"
