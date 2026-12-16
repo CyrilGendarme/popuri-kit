@@ -46,9 +46,8 @@ Something.
 - [ ] Create the `beatmatched` and `easy-45-to-33` repositories and push them.
 - [ ] Merge `feat/multiplatform` (or `feat/desktop`) into `main` in each app: the workflow only
       runs on `main`. To try it before, Actions > Deploy > Run workflow on the branch.
-- [ ] Decide the store ids, which can never change once published. Today they are mixed:
-      `fr.popuri.liveVoiceEnhancer` / `fr.popuri.livevoiceenhancer` (LVE), `com.popuri.*`
-      (others), `com.followed.app` (Followed), and Electron `appId`s likewise.
+- [x] Store ids, which can never change once published: `fm.popuri.<app>` everywhere (bundle
+      id, Android package, Electron appId), e.g. `fm.popuri.beatmatched`.
 
 Secrets are per repository (a personal account has no shared secrets): put one file per secret in
 a folder outside every repo and run `ci/set-secrets.ps1 -Folder <that folder>`.
