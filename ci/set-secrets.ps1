@@ -37,6 +37,7 @@ $targets = [ordered]@{
 foreach ($repo in $targets.Keys) {
   if ($Repos -and $Repos -notcontains $repo) { continue }
   $names = $targets[$repo] + $perApp
+  $set = 0
   foreach ($name in $names) {
     # A file in the repository's subfolder wins; shared secrets may also sit in the folder itself
     $file = Join-Path (Join-Path $Folder $repo) $name
@@ -46,6 +47,9 @@ foreach ($repo in $targets.Keys) {
       if (-not (Test-Path $file)) { continue }
     }
     Get-Content -Raw $file | gh secret set $name -R "$Owner/$repo"
-    if ($LASTEXITCODE -eq 0) { Write-Host "$repo  $name set" } else { Write-Warning "$repo  $name failed" }
+    if ($LASTEXITCODE -eq 0) { Write-Host "$repo  $name set"; $set++ } else { Write-Warning "$repo  $name failed" }
+  }
+  if ($set -eq 0) {
+    Write-Warning "$repo  nothing set: no file named like a secret in $Folder or $(Join-Path $Folder $repo) (expected names: $($names -join ', '))"
   }
 }
